@@ -69,9 +69,9 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
     }
 
     @Inject(method = "calculateSlopeSpeed", at = @At("HEAD"), cancellable = true)
-    private void skipFurnaceSlopeSlowdown(Vec3 horizontalVelocity, RailShape railShape, CallbackInfoReturnable<Vec3> cir) {
+    private void useLocomotiveSlopePull(Vec3 horizontalVelocity, RailShape railShape, CallbackInfoReturnable<Vec3> cir) {
         if (!(this.minecart instanceof MinecartFurnace)) return;
-        cir.setReturnValue(horizontalVelocity);
+        cir.setReturnValue(FixedFurnaceMinecartEntity.applySlope(horizontalVelocity, railShape));
         cir.cancel();
     }
 

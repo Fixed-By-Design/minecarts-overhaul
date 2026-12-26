@@ -1,7 +1,10 @@
 package com.akitain.minecartsoverhaul.registry.other;
 
 import com.akitain.minecartsoverhaul.network.TrainPayload;
+import com.akitain.minecartsoverhaul.registry.block.Track;
+import com.akitain.minecartsoverhaul.train.TrainRules;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -18,9 +21,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
 import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
@@ -28,6 +33,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -41,7 +47,6 @@ import java.util.UUID;
 public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
     private static final float TRAILER_SPACING = 1.5f;
-    private static final int MAX_TRAIN_SIZE = 8;
     private static final int FUEL_PULL_THRESHOLD = 100;
     private static final int FUEL_CAP = 32000;
     private static final double BROADCAST_RANGE = 100.0;
@@ -50,6 +55,10 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private static final double DISCONNECT_DISTANCE_SQR = 9.0;
     private static final double GROUND_STOP_THRESHOLD = 0.01;
     private static final double PROPULSION_PER_TICK = 1.0 / 40.0;
+    // Weight compared to the locomotive's own. It slows acceleration and climbing, never the top speed.
+    private static final double CART_WEIGHT = 0.5;
+    private static final double CARGO_WEIGHT = 0.25;
+    private static final double SLOPE_PULL = 0.01;
     private static final double EMPTY_HORIZONTAL_DECAY = 0.75;
     // Negative age triggers ExperimentalMinecartControllerMixin.getSpeedRetention to coast at 0.975
     // so a freshly dropped trailer decays smoothly instead of snapping to vanilla retention.
@@ -70,6 +79,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private final ArrayList<UUID> pendingTrailerUuids = new ArrayList<>();
     private int restoreWaitTicks;
     private int fuel;
+    private double trainWeight = 1.0;
     // Sentinel set externally by ExperimentalMinecartControllerMixin when the cart enters a powered rail:
     //  1 = rail powered, -1 = rail unpowered, 0 = nothing pending. Consumed once per tick.
     public int powerRailSetLit = 0;
@@ -162,7 +172,21 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     }
 
     private void broadcastIfHeartbeat(ServerLevel world) {
-        if (world.getGameTime() % HEARTBEAT_TICKS == 0) broadcastTrain(world);
+        if (world.getGameTime() % HEARTBEAT_TICKS != 0) return;
+        broadcastTrain(world);
+        refreshTrailers();
+    }
+
+    private void refreshTrailers() {
+        trainWeight = 1.0;
+        for (AbstractMinecart trailer : train) {
+            if (trailer == this) continue;
+            trainWeight += CART_WEIGHT + CARGO_WEIGHT * cargoShare(trailer);
+        }
+    }
+
+    private static double cargoShare(AbstractMinecart trailer) {
+        return trailer instanceof AbstractMinecartContainer container ? AbstractContainerMenu.getRedstoneSignalFromContainer(container) / 15.0 : 0.0;
     }
 
     private void ensureTrainContainsSelf() {
@@ -319,7 +343,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
     private void attachNewTrailers(ServerLevel world, AbstractMinecart probe) {
         int i = train.size() - 1;
-        while (i < train.size() && train.size() < MAX_TRAIN_SIZE) {
+        while (i < train.size() && train.size() < maxTrainSize(world)) {
             AbstractMinecart anchor = train.get(i);
             if (anchor.isOnRails()) attachAdjacentOrProbed(world, anchor, probe);
             i++;
@@ -331,7 +355,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         List<AbstractMinecart> overlapping = candidatesIn(world, anchor.getBoundingBox().deflate(0.2));
         if (!overlapping.isEmpty()) {
             for (AbstractMinecart candidate : overlapping) {
-                if (train.size() >= MAX_TRAIN_SIZE) return;
+                if (train.size() >= maxTrainSize(world)) return;
                 if (isOnRail(candidate)) attachTrailer(candidate, anchor);
             }
             return;
@@ -343,6 +367,10 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         if (probed.isEmpty()) return;
         AbstractMinecart candidate = probed.get(0);
         if (isOnRail(candidate)) attachTrailer(candidate, probe);
+    }
+
+    private static int maxTrainSize(ServerLevel world) {
+        return world.getGameRules().get(TrainRules.MAX_TRAIN_CARTS) + 1;
     }
 
     private List<AbstractMinecart> candidatesIn(ServerLevel world, net.minecraft.world.phys.AABB box) {
@@ -372,6 +400,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         trailer.setYRot((anchor.getYRot() + 360) % 360);
         trailer.tickCount = 0;
         train.add(trailer);
+        refreshTrailers();
         trailer.level().playSound(trailer, trailer.blockPosition(),
                 SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
     }
@@ -388,6 +417,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
                         SoundSource.BLOCKS, 1.0F, 1.0F);
                 train.remove(i);
             }
+            refreshTrailers();
             return;
         }
     }
@@ -408,8 +438,18 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     @Override
     protected Vec3 applyNaturalSlowdown(Vec3 velocity) {
         if (!this.hasFuel()) return velocity.multiply(EMPTY_HORIZONTAL_DECAY, 0.0, EMPTY_HORIZONTAL_DECAY);
-        Vec3 push = forwardYawVector((this.getYRot() + 360) % 360, 1.0);
-        return this.getDeltaMovement().add(push.x * PROPULSION_PER_TICK, 0.0, push.z * PROPULSION_PER_TICK);
+        return velocity.add(forward().scale(PROPULSION_PER_TICK / trainWeight));
+    }
+
+    private Vec3 forward() {
+        return forwardYawVector((this.getYRot() + 360) % 360, 1.0);
+    }
+
+    // Proportional to speed: a climb wears a heavy train down to a crawl but never sends it backwards.
+    public static Vec3 applySlope(Vec3 velocity, RailShape shape) {
+        Direction uphill = Track.uphill(shape);
+        if (uphill == null) return velocity;
+        return velocity.subtract(uphill.getUnitVec3().scale(velocity.horizontalDistance() * SLOPE_PULL));
     }
 
     @Override
@@ -491,6 +531,6 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
     @Override
     protected double getMaxSpeed(ServerLevel world) {
-        return super.getMaxSpeed(world) * (1 - 0.05 * train.size());
+        return super.getMaxSpeed(world);
     }
 }
