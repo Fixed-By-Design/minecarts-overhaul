@@ -3,6 +3,7 @@ package com.akitain.minecartsoverhaul.registry.other;
 import com.akitain.minecartsoverhaul.network.TrainPayload;
 import com.akitain.minecartsoverhaul.registry.block.Track;
 import com.akitain.minecartsoverhaul.train.StationStop;
+import com.akitain.minecartsoverhaul.train.TrainBanner;
 import com.akitain.minecartsoverhaul.train.TrainRules;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Direction;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.entity.vehicle.minecart.MinecartFurnace;
 import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
@@ -35,6 +37,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -179,9 +182,11 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     }
 
     private void refreshTrailers() {
+        ItemStack banner = TrainBanner.flownBy(this);
         trainWeight = 1.0;
         for (AbstractMinecart trailer : train) {
             if (trailer == this) continue;
+            TrainBanner.follow(trailer, banner);
             trainWeight += CART_WEIGHT + CARGO_WEIGHT * cargoShare(trailer);
         }
     }
@@ -413,6 +418,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
                 AbstractMinecart dropped = train.get(i);
                 dropped.removeTag(TAG_TRAIN);
                 dropped.removeTag(TAG_TRAIN_MOVE);
+                TrainBanner.follow(dropped, ItemStack.EMPTY);
                 dropped.tickCount = DISCONNECT_AGE_OFFSET;
                 world.playSound(dropped, dropped.blockPosition(), SoundEvents.BAMBOO_BREAK,
                         SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -487,6 +493,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         ItemStack stack = player.getItemInHand(hand);
+        if (TrainBanner.isBanner(stack)) return flyBanner(player, stack);
+        if (stack.is(Items.SHEARS) && !TrainBanner.flownBy(this).isEmpty()) return cutBanner(player, hand, stack);
         if (fuel > 0) this.setHasFuel(true);
         if (!this.level().fuelValues().isFuel(stack)) return InteractionResult.SUCCESS;
         int burnTicks = this.level().fuelValues().burnDuration(stack);
@@ -503,12 +511,44 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         return InteractionResult.SUCCESS;
     }
 
+    private InteractionResult flyBanner(Player player, ItemStack stack) {
+        if (!(this.level() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        dropBanner(level);
+        TrainBanner.fly(this, stack.copyWithCount(1));
+        stack.consume(1, player);
+        refreshTrailers();
+        level.playSound(null, this.blockPosition(), SoundEvents.WOOL_PLACE, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        return InteractionResult.SUCCESS;
+    }
+
+    private InteractionResult cutBanner(Player player, InteractionHand hand, ItemStack shears) {
+        if (!(this.level() instanceof ServerLevel level)) return InteractionResult.SUCCESS;
+        dropBanner(level);
+        refreshTrailers();
+        shears.hurtAndBreak(1, player, hand.asEquipmentSlot());
+        level.playSound(null, this.blockPosition(), SoundEvents.SHEARS_SNIP, SoundSource.NEUTRAL, 1.0F, 1.0F);
+        return InteractionResult.SUCCESS;
+    }
+
+    private void dropBanner(ServerLevel level) {
+        ItemStack banner = TrainBanner.flownBy(this);
+        if (!banner.isEmpty()) this.spawnAtLocation(level, banner);
+        TrainBanner.fly(this, ItemStack.EMPTY);
+    }
+
+    @Override
+    public void destroy(ServerLevel level, Item dropItem) {
+        if (level.getGameRules().get(GameRules.ENTITY_DROPS)) dropBanner(level);
+        super.destroy(level, dropItem);
+    }
+
     @Override
     public void remove(Entity.RemovalReason reason) {
         for (AbstractMinecart trailer : train) {
             if (trailer == null) continue;
             trailer.removeTag(TAG_TRAIN);
             trailer.removeTag(TAG_TRAIN_MOVE);
+            TrainBanner.follow(trailer, ItemStack.EMPTY);
         }
         super.remove(reason);
     }
@@ -524,6 +564,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
             if (trailer == null) continue;
             trailer.removeTag(TAG_TRAIN);
             trailer.removeTag(TAG_TRAIN_MOVE);
+            TrainBanner.follow(trailer, ItemStack.EMPTY);
             trailer.addTag(TAG_TRAIN_TP);
         }
         train.clear();
