@@ -16,7 +16,7 @@ Once the cart is moving, the 90% momentum floor keeps it above 90% of its curren
 
 ## Why did my copper rail turn green?
 
-It oxidized. Copper rails weather over time like vanilla copper blocks: `Unaffected → Exposed → Weathered → Oxidized`. Each tier caps the max speed at 40, 20, 10, 5 blocks/sec respectively. Wax a rail with honeycomb to freeze its current tier.
+It oxidized. Copper rails weather over time like vanilla copper blocks: `Unaffected → Exposed → Weathered → Oxidized`. Each tier caps the max speed at 40, 20, 10, 5 blocks/sec respectively. Carts polish the rails they roll over, so lines in use stay cleaner. Wax a rail with honeycomb to freeze its current tier, fast or slow.
 
 ## Can I scrape oxidation?
 
@@ -32,7 +32,7 @@ The direction is set at placement. Player-placed carts face away from you. Dispe
 
 ## Does this work with other minecart mods?
 
-The mod changes vanilla minecart behavior via mixins. Mods that also mixin the same methods may conflict. Files touched: `AbstractMinecart`, `MinecartFurnace`, `NewMinecartBehavior`, `MinecartDispenseItemBehavior`, `GameRules`, `WeatheringCopper`, `HoneycombItem`.
+The mod changes vanilla minecart behavior via mixins. Mods that also mixin the same methods may conflict. Files touched: `AbstractMinecart`, `MinecartFurnace`, `NewMinecartBehavior`, `MinecartDispenseItemBehavior`, `DetectorRailBlock`, `RailBlock`, `GameRules`, `WeatheringCopper`, `HoneycombItem`.
 
 ## Where is the source code / wiki?
 

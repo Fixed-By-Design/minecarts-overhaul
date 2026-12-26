@@ -18,6 +18,7 @@ The cart pushes in its facing direction, regardless of the direction you interac
 ## Physics interactions
 
 - On a **copper rail**: hits the tier cap over time (UNAFFECTED → 40 blocks/sec).
-- On a **powered rail**: the cart keeps the speed of the copper line around it, like any other cart. A lit rail lights a fuelled cart, an unpowered one puts it out.
+- On a **powered rail**: the cart keeps the speed of the copper line around it, like any other cart. A lit rail lights a fuelled cart. An unpowered one stops it on its centre and puts it out, see [[Rail Network]].
+- On a **slope**: climbing costs speed in proportion, so a heavy train slows down but never rolls back.
 - In **water**: the cap is halved like any other cart.
 - While **empty of fuel**: horizontal velocity decays at 0.75 per tick.
