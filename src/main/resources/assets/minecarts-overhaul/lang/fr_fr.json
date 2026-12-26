@@ -8,5 +8,9 @@
     "block.minecarts-overhaul.waxed_weathered_copper_rail": "Rails de cuivre érodé ciré",
     "block.minecarts-overhaul.waxed_oxidized_copper_rail": "Rails de cuivre oxydé ciré",
     "item.minecarts-overhaul.dispenser_minecart": "Wagonnet à distributeur",
-    "entity.minecarts-overhaul.dispenser_minecart": "Wagonnet à distributeur"
+    "entity.minecarts-overhaul.dispenser_minecart": "Wagonnet à distributeur",
+    "gamerule.minecarts-overhaul.max_train_carts": "Longueur maximale des trains",
+    "gamerule.minecarts-overhaul.max_train_carts.description": "Nombre de wagonnets qu’une locomotive peut tirer.",
+    "gamerule.minecarts-overhaul.max_self_loading_trains": "Trains autonomes",
+    "gamerule.minecarts-overhaul.max_self_loading_trains.description": "Nombre de trains en marche qui peuvent garder leurs tronçons chargés en même temps. 0 désactive."
 }

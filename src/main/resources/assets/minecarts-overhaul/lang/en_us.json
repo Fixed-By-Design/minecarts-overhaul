@@ -8,5 +8,9 @@
     "block.minecarts-overhaul.waxed_weathered_copper_rail": "Waxed Weathered Copper Rail",
     "block.minecarts-overhaul.waxed_oxidized_copper_rail": "Waxed Oxidized Copper Rail",
     "item.minecarts-overhaul.dispenser_minecart": "Dispenser Minecart",
-    "entity.minecarts-overhaul.dispenser_minecart": "Dispenser Minecart"
+    "entity.minecarts-overhaul.dispenser_minecart": "Dispenser Minecart",
+    "gamerule.minecarts-overhaul.max_train_carts": "Longest train",
+    "gamerule.minecarts-overhaul.max_train_carts.description": "How many carts one locomotive can pull.",
+    "gamerule.minecarts-overhaul.max_self_loading_trains": "Trains running on their own",
+    "gamerule.minecarts-overhaul.max_self_loading_trains.description": "How many running trains may keep the chunks around them loaded at the same time. 0 turns this off."
 }

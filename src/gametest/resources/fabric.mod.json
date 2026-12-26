@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "id": "minecarts-overhaul-gametest",
+    "version": "1.0.0",
+    "name": "Minecarts Overhaul Game Tests",
+    "environment": "*",
+    "entrypoints": {
+        "fabric-gametest": [
+            "com.akitain.minecartsoverhaul.gametest.RailSpeedTests",
+            "com.akitain.minecartsoverhaul.gametest.CopperRailTests",
+            "com.akitain.minecartsoverhaul.gametest.DispenserMinecartTests",
+            "com.akitain.minecartsoverhaul.gametest.TrainTests",
+            "com.akitain.minecartsoverhaul.gametest.NetworkTests",
+            "com.akitain.minecartsoverhaul.gametest.CouplingTests"
+        ]
+    },
+    "depends": {
+        "minecarts-overhaul": "*"
+    }
+}

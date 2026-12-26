@@ -15,7 +15,9 @@ The cap replaces the vanilla `max_minecart_speed` game rule while the cart is on
 
 The 90% momentum floor also applies: `max(tierCap, currentSpeed × 0.9)`. Once a cart is moving fast, a single lower-tier rail in the middle of the track does not hard-cap it.
 
-In water, the cap is halved. On a powered rail, non-furnace carts are forced back to 8 blocks/sec.
+In water, the cap is halved.
+
+Powered and activator rails have no copper version, so they take the speed of the copper line they sit in, for runs of up to 16 in a row. A lit powered rail keeps accelerating carts up to that speed. An unpowered one still brakes. Measured on fresh copper with two powered rails every 24 blocks, a ridden cart settles just under 40 blocks/sec.
 
 ## Crafting
 
@@ -27,12 +29,14 @@ Fresh copper rails weather naturally via random ticks, the same way vanilla copp
 
 Neighbouring oxidized copper speeds up the process. Isolated rails oxidize very slowly.
 
+Traffic undoes it. Every cart that rolls over a rail has a small chance to scrape one stage off, so a busy line stays fast and a forgotten one slows down.
+
 ## Waxing
 
-Surround one honeycomb with eight copper rails of any tier to lock that tier in. Waxed rails do not oxidize and appear identical to their unwaxed counterpart.
+Surround one honeycomb with eight copper rails of any tier to lock that tier in. Waxed rails do not oxidize, traffic does not polish them, and they appear identical to their unwaxed counterpart. This is how you keep a slow section slow: let the rail age, then wax it.
 
 Using an axe on an oxidized rail removes the oxidation by one tier. An axe on a waxed rail removes the wax, making it oxidize again.
 
 ## Design note
 
-Copper rails raise the ceiling but do not actively accelerate carts. Pair them with a powered rail kick, a [[Furnace Minecart]], or a downhill slope to actually hit the tier cap.
+Copper rails raise the ceiling but do not actively accelerate carts. Pair them with powered rails at regular intervals, a [[Furnace Minecart]], or a downhill slope to actually hit the tier cap.

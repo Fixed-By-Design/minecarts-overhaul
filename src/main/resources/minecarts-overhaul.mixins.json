@@ -3,6 +3,7 @@
     "package": "com.akitain.minecartsoverhaul.mixin",
     "compatibilityLevel": "JAVA_17",
     "mixins": [
+        "minecart.DetectorRailBlockMixin",
         "minecart.AbstractMinecartEntityMixin",
         "minecart.EntityTypeMixin",
         "minecart.ExperimentalMinecartControllerMixin",
@@ -12,10 +13,13 @@
         "minecart.MinecartDispenserBehaviorMixin",
         "minecart.OxidizableMixin",
         "minecart.PlayerEntityMixin",
+        "minecart.RailBlockMixin",
         "minecart.ServerPlayerEntityMixin"
     ],
     "client": [
-        "client.minecart.EntityRendererMixin"
+        "client.minecart.AbstractMinecartRendererMixin",
+        "client.minecart.EntityRendererMixin",
+        "client.minecart.LevelEventHandlerMixin"
     ],
     "injectors": {
         "defaultRequire": 1

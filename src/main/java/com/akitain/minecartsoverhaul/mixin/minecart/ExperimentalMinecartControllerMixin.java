@@ -1,9 +1,12 @@
 package com.akitain.minecartsoverhaul.mixin.minecart;
 
-import com.akitain.minecartsoverhaul.registry.block.CopperRailBlock;
+import com.akitain.minecartsoverhaul.registry.block.RailSpeed;
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
@@ -26,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(NewMinecartBehavior.class)
 public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavior {
 
-    private static final double VANILLA_RAIL_SPEED_BPS = 8.0;
     private static final double DEFAULT_OFF_RAIL_SPEED_BPS = 40.0;
     private static final double WATER_SPEED_FACTOR = 0.5;
     private static final double TICKS_PER_SECOND = 20.0;
@@ -50,30 +52,33 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
     }
 
     private double computeMaxSpeedPerTick(ServerLevel world) {
-        BlockState state = world.getBlockState(this.minecart.blockPosition());
-        double bps = baseSpeedBpsFor(state);
+        BlockPos pos = this.minecart.getCurrentBlockPosOrRailBelow();
+        BlockState state = world.getBlockState(pos);
+        double bps = BaseRailBlock.isRail(state) ? RailSpeed.maxBlocksPerSecond(world, pos, state) : DEFAULT_OFF_RAIL_SPEED_BPS;
         if (this.minecart.isInWater()) bps *= WATER_SPEED_FACTOR;
         double perTick = bps / TICKS_PER_SECOND;
+        if (isBrake(state)) return perTick;
+
         // Momentum floor: lets a high-speed cart cross a single low-tier rail without crashing
         // the cap to that tier's value in one tick.
-        perTick = Math.max(perTick, this.minecart.getDeltaMovement().horizontalDistance() * MOMENTUM_FLOOR_FACTOR);
-        if (state.getBlock() instanceof PoweredRailBlock && !(this.minecart instanceof MinecartFurnace)) {
-            perTick = VANILLA_RAIL_SPEED_BPS / TICKS_PER_SECOND;
-        }
-        return perTick;
+        return Math.max(perTick, this.minecart.getDeltaMovement().horizontalDistance() * MOMENTUM_FLOOR_FACTOR);
     }
 
-    private static double baseSpeedBpsFor(BlockState state) {
-        if (state.getBlock() instanceof CopperRailBlock) return CopperRailBlock.getMaxVelocity(state);
-        if (state.getBlock() instanceof BaseRailBlock) return VANILLA_RAIL_SPEED_BPS;
-        return DEFAULT_OFF_RAIL_SPEED_BPS;
+    private boolean isBrake(BlockState state) {
+        return state.is(Blocks.POWERED_RAIL) && !state.getValue(PoweredRailBlock.POWERED) && !(this.minecart instanceof MinecartFurnace);
     }
 
     @Inject(method = "calculateSlopeSpeed", at = @At("HEAD"), cancellable = true)
-    private void skipFurnaceSlopeSlowdown(Vec3 horizontalVelocity, RailShape railShape, CallbackInfoReturnable<Vec3> cir) {
+    private void useLocomotiveSlopePull(Vec3 horizontalVelocity, RailShape railShape, CallbackInfoReturnable<Vec3> cir) {
         if (!(this.minecart instanceof MinecartFurnace)) return;
-        cir.setReturnValue(horizontalVelocity);
+        cir.setReturnValue(FixedFurnaceMinecartEntity.applySlope(horizontalVelocity, railShape));
         cir.cancel();
+    }
+
+    // Locomotives brake ahead of the rail instead, see StationStop.
+    @Inject(method = "calculateHaltTrackSpeed", at = @At("HEAD"), cancellable = true)
+    private void skipVanillaHaltForLocomotives(Vec3 deltaMovement, BlockState state, CallbackInfoReturnable<Vec3> cir) {
+        if (this.minecart instanceof MinecartFurnace) cir.setReturnValue(deltaMovement);
     }
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
@@ -115,6 +120,14 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
         // Don't toggle lit here: locomotive consumes the flag on its own tick so the change is
         // applied once per powered rail crossed, not every sub-tick of moveOnRail.
         locomotive.powerRailSetLit = blockState.getValue(PoweredRailBlock.POWERED) ? LIT_ON : LIT_OFF;
+    }
+
+    // Vanilla divides by zero when a cart rests within rounding error of the edge of a rail, which loses the cart for good.
+    // Trailers sit there whenever their locomotive stops in the middle of a rail.
+    @WrapOperation(method = "stepAlongTrack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;normalize()Lnet/minecraft/world/phys/Vec3;", ordinal = 1))
+    private Vec3 keepHeadingOnRailEdges(Vec3 towardsOut, Operation<Vec3> original) {
+        Vec3 direction = original.call(towardsOut);
+        return direction.horizontalDistanceSqr() > 0.0 ? direction : this.getDeltaMovement().horizontal().normalize();
     }
 
     @Inject(method = "getSlowdownFactor", at = @At("HEAD"), cancellable = true)
