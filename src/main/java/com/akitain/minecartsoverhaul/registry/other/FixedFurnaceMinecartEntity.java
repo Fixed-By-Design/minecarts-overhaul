@@ -2,6 +2,7 @@ package com.akitain.minecartsoverhaul.registry.other;
 
 import com.akitain.minecartsoverhaul.network.TrainPayload;
 import com.akitain.minecartsoverhaul.registry.block.Track;
+import com.akitain.minecartsoverhaul.train.StationStop;
 import com.akitain.minecartsoverhaul.train.TrainRules;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Direction;
@@ -529,8 +530,13 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         return super.teleport(teleportTarget);
     }
 
+    private Vec3 heading() {
+        Vec3 movement = this.getDeltaMovement().horizontal();
+        return movement.lengthSqr() > 1.0E-6 ? movement : forward();
+    }
+
     @Override
     protected double getMaxSpeed(ServerLevel world) {
-        return super.getMaxSpeed(world);
+        return Math.min(super.getMaxSpeed(world), StationStop.speedLimit(world, this, heading()));
     }
 }

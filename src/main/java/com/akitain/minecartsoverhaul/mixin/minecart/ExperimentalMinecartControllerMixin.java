@@ -75,6 +75,12 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
         cir.cancel();
     }
 
+    // Locomotives brake ahead of the rail instead, see StationStop.
+    @Inject(method = "calculateHaltTrackSpeed", at = @At("HEAD"), cancellable = true)
+    private void skipVanillaHaltForLocomotives(Vec3 deltaMovement, BlockState state, CallbackInfoReturnable<Vec3> cir) {
+        if (this.minecart instanceof MinecartFurnace) cir.setReturnValue(deltaMovement);
+    }
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void cancelTickWhileLocomotiveDriven(CallbackInfo ci) {
         resetFallDistance();
