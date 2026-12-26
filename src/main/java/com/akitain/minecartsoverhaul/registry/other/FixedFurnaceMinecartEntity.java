@@ -96,6 +96,11 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         return train;
     }
 
+    public static boolean isInTrain(AbstractMinecart cart) {
+        if (cart instanceof FixedFurnaceMinecartEntity locomotive) return locomotive.train.size() > 1;
+        return cart.entityTags().contains(TAG_TRAIN);
+    }
+
     public void setTrain(ArrayList<UUID> trainUuids) {
         if (trainUuids.isEmpty()) return;
         train.clear();

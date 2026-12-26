@@ -13,6 +13,7 @@
         "minecart.MinecartDispenserBehaviorMixin",
         "minecart.OxidizableMixin",
         "minecart.PlayerEntityMixin",
+        "minecart.RailBlockMixin",
         "minecart.ServerPlayerEntityMixin"
     ],
     "client": [
