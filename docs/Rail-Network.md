@@ -16,6 +16,8 @@ A locomotive on a lit activator rail couples the free carts lined up behind it. 
 
 Trains built before this version keep their carts, on ropes.
 
+Trains cross portals whole, as long as rails carry on from the other side.
+
 ## Naming a train
 
 Right-click a locomotive with a banner to fly it. The banner stands on the furnace, patterns included. Another banner replaces it and gives the first one back. Shears take it off. Breaking the locomotive drops it.
