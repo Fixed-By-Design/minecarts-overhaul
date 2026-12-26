@@ -2,6 +2,20 @@
 
 Everything here is made of vanilla blocks. There is no signal block to craft: you build with banners, detector rails, powered rails and honeycomb.
 
+## Coupling
+
+Right-click a cart with a chain, then right-click the next one. Any chain works, copper included, and it hangs between the two carts. One chain is used per coupling.
+
+Right-click a chain with an axe to cut it. You can also hit a cart: the axe cuts the side it lands on. The chain drops. The locomotive does not take the cart back.
+
+Coupled carts stay together with or without a locomotive. Push one and the others follow, so you can sort carts by hand in a yard and hook the locomotive on last. Carts coupled in front of a locomotive are pushed, those behind are pulled.
+
+A cart takes two couplings, a train takes one locomotive. A chain stretched beyond six blocks snaps and drops, and so do the chains of a cart you break.
+
+A locomotive on a lit activator rail couples the free carts lined up behind it. These couplings use a rope instead of a chain, cost nothing and give nothing back.
+
+Trains built before this version keep their carts, on ropes.
+
 ## Naming a train
 
 Right-click a locomotive with a banner to fly it. The banner stands on the furnace, patterns included. Another banner replaces it and gives the first one back. Shears take it off. Breaking the locomotive drops it.
