@@ -4,7 +4,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.LevelEvent;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
@@ -53,10 +52,7 @@ public class OxidizableRailBlock extends CopperRailBlock implements WeatheringCo
     }
 
     private static void polish(BlockState state, ServerLevel level, BlockPos pos) {
-        WeatheringCopper.getPrevious(state).ifPresent(polished -> {
-            level.setBlockAndUpdate(pos, polished);
-            level.levelEvent(LevelEvent.PARTICLES_SCRAPE, pos, 0);
-        });
+        WeatheringCopper.getPrevious(state).ifPresent(polished -> level.setBlockAndUpdate(pos, polished));
     }
 
     @Override

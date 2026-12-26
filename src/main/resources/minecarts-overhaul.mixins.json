@@ -18,7 +18,8 @@
     ],
     "client": [
         "client.minecart.AbstractMinecartRendererMixin",
-        "client.minecart.EntityRendererMixin"
+        "client.minecart.EntityRendererMixin",
+        "client.minecart.LevelEventHandlerMixin"
     ],
     "injectors": {
         "defaultRequire": 1
