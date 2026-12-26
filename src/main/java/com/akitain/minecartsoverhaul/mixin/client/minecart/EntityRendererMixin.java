@@ -1,5 +1,7 @@
 package com.akitain.minecartsoverhaul.mixin.client.minecart;
 
+import com.akitain.minecartsoverhaul.train.Coupling;
+import com.akitain.minecartsoverhaul.train.Couplings;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
@@ -7,7 +9,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,66 +17,38 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
-import java.util.UUID;
 
 @Mixin(EntityRenderer.class)
 public abstract class EntityRendererMixin<T extends Entity, S extends EntityRenderState> {
-
-    @Unique
-    private static final int minecarts_overhaul$UUID_STRING_LENGTH = 36;
-    @Unique
-    private static final double minecarts_overhaul$LINK_START_Y_OFFSET = 0.12;
-    @Unique
-    private static final double minecarts_overhaul$LINK_END_Y_OFFSET = -0.3;
 
     @Shadow
     protected abstract int getBlockLightLevel(T entity, BlockPos blockPos);
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void minecarts_overhaul$addMinecartLinks(T entity, S state, float partialTicks, CallbackInfo ci) {
+    private void minecarts_overhaul$addRopes(T entity, S state, float partialTicks, CallbackInfo ci) {
         if (!(entity instanceof AbstractMinecart minecart)) return;
-        AbstractMinecart linkedMinecart = minecarts_overhaul$getLinkedMinecart(minecart);
-        if (linkedMinecart == null) return;
+        for (Coupling coupling : Couplings.of(minecart)) {
+            if (!coupling.isRope() || minecart.getUUID().compareTo(coupling.cart()) >= 0) continue;
+            if (!(minecart.level().getEntity(coupling.cart()) instanceof AbstractMinecart other)) continue;
+            if (state.leashStates == null) state.leashStates = new ArrayList<>(2);
+            state.leashStates.add(minecarts_overhaul$ropeTo(entity, other, partialTicks));
+        }
+    }
 
-        Vec3 offset = new Vec3(0.0, minecarts_overhaul$LINK_START_Y_OFFSET, 0.0)
-                .yRot((float) (-entity.getYRot(partialTicks) * Math.PI / 180.0));
+    @Unique
+    private EntityRenderState.LeashState minecarts_overhaul$ropeTo(T entity, AbstractMinecart other, float partialTicks) {
+        Vec3 offset = new Vec3(0.0, Couplings.HITCH_HEIGHT, 0.0);
         BlockPos startLightPos = BlockPos.containing(entity.getEyePosition(partialTicks));
-        BlockPos endLightPos = BlockPos.containing(linkedMinecart.getEyePosition(partialTicks));
+        BlockPos endLightPos = BlockPos.containing(other.getEyePosition(partialTicks));
 
-        EntityRenderState.LeashState linkState = new EntityRenderState.LeashState();
-        linkState.offset = offset;
-        linkState.start = entity.getPosition(partialTicks).add(offset);
-        linkState.end = linkedMinecart.getRopeHoldPosition(partialTicks)
-                .add(0.0, minecarts_overhaul$LINK_END_Y_OFFSET, 0.0);
-        linkState.startBlockLight = this.getBlockLightLevel(entity, startLightPos);
-        linkState.endBlockLight = linkState.startBlockLight;
-        linkState.startSkyLight = entity.level().getBrightness(LightLayer.SKY, startLightPos);
-        linkState.endSkyLight = entity.level().getBrightness(LightLayer.SKY, endLightPos);
-
-        state.leashStates = new ArrayList<>(1);
-        state.leashStates.add(linkState);
-    }
-
-    @Nullable
-    @Unique
-    private static AbstractMinecart minecarts_overhaul$getLinkedMinecart(AbstractMinecart minecart) {
-        for (String tag : minecart.entityTags()) {
-            if (tag.length() != minecarts_overhaul$UUID_STRING_LENGTH) continue;
-            UUID uuid = minecarts_overhaul$parseUuid(tag);
-            if (uuid == null) continue;
-            Entity linkedEntity = minecart.level().getEntity(uuid);
-            if (linkedEntity instanceof AbstractMinecart linkedMinecart) return linkedMinecart;
-        }
-        return null;
-    }
-
-    @Nullable
-    @Unique
-    private static UUID minecarts_overhaul$parseUuid(String tag) {
-        try {
-            return UUID.fromString(tag);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
+        EntityRenderState.LeashState rope = new EntityRenderState.LeashState();
+        rope.offset = offset;
+        rope.start = entity.getPosition(partialTicks).add(offset);
+        rope.end = other.getPosition(partialTicks).add(offset);
+        rope.startBlockLight = this.getBlockLightLevel(entity, startLightPos);
+        rope.endBlockLight = rope.startBlockLight;
+        rope.startSkyLight = entity.level().getBrightness(LightLayer.SKY, startLightPos);
+        rope.endSkyLight = entity.level().getBrightness(LightLayer.SKY, endLightPos);
+        return rope;
     }
 }

@@ -1,8 +1,8 @@
 package com.akitain.minecartsoverhaul.mixin.client.minecart;
 
+import com.akitain.minecartsoverhaul.client.ChainRenderer;
 import com.akitain.minecartsoverhaul.train.TrainBanner;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.blockentity.BannerRenderer;
 import net.minecraft.client.renderer.entity.AbstractMinecartRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.MinecartRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
@@ -40,8 +41,14 @@ public abstract class AbstractMinecartRendererMixin {
     }
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/vehicle/minecart/AbstractMinecart;Lnet/minecraft/client/renderer/entity/state/MinecartRenderState;F)V", at = @At("TAIL"))
-    private void extractBanner(AbstractMinecart cart, MinecartRenderState state, float partialTicks, CallbackInfo ci) {
+    private void extractBannerAndChains(AbstractMinecart cart, MinecartRenderState state, float partialTicks, CallbackInfo ci) {
         state.setData(BANNER, TrainBanner.flownBy(cart));
+        ChainRenderer.extract(cart, state, partialTicks);
+    }
+
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/MinecartRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
+    private void submitChains(MinecartRenderState state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera, CallbackInfo ci) {
+        ChainRenderer.submit(state, pose, collector);
     }
 
     // The pose is the one of the furnace: a block-sized space whose front looks where the locomotive goes.
