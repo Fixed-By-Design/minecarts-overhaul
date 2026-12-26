@@ -10,7 +10,8 @@
             "com.akitain.minecartsoverhaul.gametest.CopperRailTests",
             "com.akitain.minecartsoverhaul.gametest.DispenserMinecartTests",
             "com.akitain.minecartsoverhaul.gametest.TrainTests",
-            "com.akitain.minecartsoverhaul.gametest.NetworkTests"
+            "com.akitain.minecartsoverhaul.gametest.NetworkTests",
+            "com.akitain.minecartsoverhaul.gametest.CouplingTests"
         ]
     },
     "depends": {

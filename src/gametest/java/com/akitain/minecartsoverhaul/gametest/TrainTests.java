@@ -1,6 +1,7 @@
 package com.akitain.minecartsoverhaul.gametest;
 
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
+import com.akitain.minecartsoverhaul.train.Couplings;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.LINE;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.cap;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.cart;
+import static com.akitain.minecartsoverhaul.gametest.Tracks.chain;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.line;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.loco;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.runningTrain;
@@ -69,8 +71,7 @@ public final class TrainTests {
     public void destroyingLocoFreesTrailers(GameTestHelper h) {
         track(h, Blocks.RAIL);
         FixedFurnaceMinecartEntity loco = loco(h, 4.5);
-        cart(h, EntityType.CHEST_MINECART, 3.0);
-        cart(h, EntityType.CHEST_MINECART, 6.0);
+        chain(h, loco, cart(h, EntityType.CHEST_MINECART, 3.0));
         h.runAfterDelay(10, () -> {
             h.assertTrue(loco.getTrain().size() > 1, "setup: train size " + loco.getTrain().size());
             AbstractMinecart trailer = loco.getTrain().get(1);
@@ -84,8 +85,7 @@ public final class TrainTests {
     @GameTest(maxTicks = 60)
     public void trainLeavesNoGhostProbe(GameTestHelper h) {
         track(h, Blocks.RAIL);
-        loco(h, 3);
-        cart(h, EntityType.CHEST_MINECART, 4.2);
+        chain(h, loco(h, 4), cart(h, EntityType.CHEST_MINECART, 2.5));
         h.runAfterDelay(30, () -> {
             int carts = h.getLevel().getEntitiesOfClass(AbstractMinecart.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(4, 2, 4))).inflate(5)).size();
             h.assertValueEqual(carts, 2, "carts in the world");
@@ -110,7 +110,7 @@ public final class TrainTests {
             late.load(TagValueInput.create(ProblemReporter.DISCARDING, h.getLevel().registryAccess(), savedTrailer));
             h.getLevel().addFreshEntity(late);
             h.runAfterDelay(3, () -> {
-                boolean joined = loco.getTrain().contains(late);
+                boolean joined = loco.getTrain().contains(late) && Couplings.areCoupled(loco, late);
                 loco.discard();
                 late.discard();
                 h.assertTrue(joined, "the late trailer is part of the train");

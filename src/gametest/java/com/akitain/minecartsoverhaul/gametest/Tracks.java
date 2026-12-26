@@ -1,6 +1,7 @@
 package com.akitain.minecartsoverhaul.gametest;
 
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
+import com.akitain.minecartsoverhaul.train.Couplings;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -16,6 +17,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class Tracks {
     static final String LINE = "minecarts-overhaul-gametest:line";
@@ -81,12 +85,28 @@ public final class Tracks {
 
     /** A lit locomotive heading east, with chest carts lined up behind it. */
     static FixedFurnaceMinecartEntity runningTrain(GameTestHelper h, double x, double speed, int carts) {
-        for (int i = 1; i <= carts; i++) onLine(h, EntityType.CHEST_MINECART, x - 1.5 * i);
         FixedFurnaceMinecartEntity loco = (FixedFurnaceMinecartEntity) (Object) onLine(h, EntityType.FURNACE_MINECART, x);
+        rake(h, loco, carts);
         Player driver = h.makeMockPlayer(GameType.SURVIVAL);
         driver.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COAL));
         loco.interact(driver, InteractionHand.MAIN_HAND, Vec3.ZERO);
         loco.setDeltaMovement(speed, 0, 0);
         return loco;
+    }
+
+    /** Chest carts chained one after the other to the west of this one. */
+    static List<AbstractMinecart> rake(GameTestHelper h, AbstractMinecart head, int carts) {
+        List<AbstractMinecart> rake = new ArrayList<>(List.of(head));
+        double x = h.relativeVec(head.position()).x;
+        for (int i = 1; i <= carts; i++) {
+            AbstractMinecart cart = onLine(h, EntityType.CHEST_MINECART, x - 1.5 * i);
+            chain(h, rake.getLast(), cart);
+            rake.add(cart);
+        }
+        return rake;
+    }
+
+    static boolean chain(GameTestHelper h, AbstractMinecart a, AbstractMinecart b) {
+        return Couplings.couple(h.getLevel(), a, b, Items.IRON_CHAIN);
     }
 }

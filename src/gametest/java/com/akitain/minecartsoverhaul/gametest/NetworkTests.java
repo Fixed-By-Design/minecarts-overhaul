@@ -22,7 +22,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DetectorRailBlock;
-import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.block.entity.BannerPatterns;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -42,6 +41,7 @@ import static com.akitain.minecartsoverhaul.gametest.Tracks.cap;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.line;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.onLine;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.rail;
+import static com.akitain.minecartsoverhaul.gametest.Tracks.rake;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.runningTrain;
 
 public final class NetworkTests {
@@ -248,7 +248,8 @@ public final class NetworkTests {
     @GameTest(structure = LINE, maxTicks = 60)
     public void trainLengthFollowsTheGameRule(GameTestHelper h) {
         line(h, Blocks.RAIL);
-        FixedFurnaceMinecartEntity loco = runningTrain(h, 36.5, 0, 20);
+        FixedFurnaceMinecartEntity loco = runningTrain(h, 36.5, 0, 0);
+        rake(h, loco, 20);
         h.runAfterDelay(5, () -> {
             h.assertValueEqual(loco.getTrain().size() - 1, defaultValue(TrainRules.MAX_TRAIN_CARTS), "carts behind the locomotive");
             h.succeed();
