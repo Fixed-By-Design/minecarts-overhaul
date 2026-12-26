@@ -3,6 +3,7 @@ package com.akitain.minecartsoverhaul;
 import com.akitain.minecartsoverhaul.network.TrainPayload;
 import com.akitain.minecartsoverhaul.train.TrainBanner;
 import com.akitain.minecartsoverhaul.train.TrainRules;
+import com.akitain.minecartsoverhaul.train.TrainTickets;
 import com.akitain.minecartsoverhaul.registry.block.CopperRailBlock;
 import com.akitain.minecartsoverhaul.registry.block.OxidizableRailBlock;
 import com.akitain.minecartsoverhaul.registry.other.DispencerMinecartEntity;
@@ -77,6 +78,7 @@ public class MinecartsOverhaul implements ModInitializer {
         TrainPayload.register();
         TrainRules.register();
         TrainBanner.register();
+        TrainTickets.register();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(MinecartsOverhaul::addRedstoneTabEntries);
         LOGGER.info("Minecarts Overhaul loaded");
     }

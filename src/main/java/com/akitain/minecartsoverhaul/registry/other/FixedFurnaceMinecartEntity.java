@@ -5,6 +5,7 @@ import com.akitain.minecartsoverhaul.registry.block.Track;
 import com.akitain.minecartsoverhaul.train.StationStop;
 import com.akitain.minecartsoverhaul.train.TrainBanner;
 import com.akitain.minecartsoverhaul.train.TrainRules;
+import com.akitain.minecartsoverhaul.train.TrainTickets;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -73,6 +74,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private static final int RESTORE_TIMEOUT_TICKS = 60;
     // Skip re-attach scanning right after a portal so a locomotive doesn't grab carts mid-teleport.
     private static final int PORTAL_COOLDOWN_GUARD = 6;
+    // A train resting in a station stays loaded this long, so a departure signal can reach it with nobody around.
+    private static final int STATION_WAIT_TICKS = 1200;
     private static final String TAG_TRAIN = "train";
     private static final String TAG_TRAIN_MOVE = "trainMove";
     private static final String TAG_TRAIN_TP = "trainTP";
@@ -84,6 +87,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private int restoreWaitTicks;
     private int fuel;
     private double trainWeight = 1.0;
+    private int restingTicks = STATION_WAIT_TICKS;
     // Sentinel set externally by ExperimentalMinecartControllerMixin when the cart enters a powered rail:
     //  1 = rail powered, -1 = rail unpowered, 0 = nothing pending. Consumed once per tick.
     public int powerRailSetLit = 0;
@@ -140,6 +144,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
             if (isWaitingForTrailers(serverWorld)) return;
             restorePendingTrain(serverWorld);
             broadcastIfHeartbeat(serverWorld);
+            restingTicks = hasFuel() ? 0 : Math.min(restingTicks + 1, STATION_WAIT_TICKS);
+            if (restingTicks < STATION_WAIT_TICKS) TrainTickets.keepLoaded(serverWorld, this);
         }
 
         super.tick();

@@ -12,6 +12,12 @@ public final class TrainRules {
             .category(GameRuleCategory.MISC)
             .buildAndRegister(MinecartsOverhaul.id("max_train_carts"));
 
+    /** Running trains that may keep their own chunks loaded at the same time. Zero turns this off. */
+    public static final GameRule<Integer> MAX_SELF_LOADING_TRAINS = GameRuleBuilder.forInteger(8)
+            .range(0, 256)
+            .category(GameRuleCategory.MISC)
+            .buildAndRegister(MinecartsOverhaul.id("max_self_loading_trains"));
+
     private TrainRules() {}
 
     public static void register() {}
