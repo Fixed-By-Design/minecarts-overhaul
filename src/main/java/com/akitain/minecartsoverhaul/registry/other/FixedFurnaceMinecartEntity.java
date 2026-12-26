@@ -56,6 +56,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private static final int DISCONNECT_AGE_OFFSET = -50;
     // Bumps the cart past the 60-tick auto-cleanup window faster when it has clearly fallen behind.
     private static final int DRIFT_AGE_OFFSET = 10;
+    // Matches the age at which a frozen trailer drops its train tags and rolls free on its own.
+    private static final int RESTORE_TIMEOUT_TICKS = 60;
     // Skip re-attach scanning right after a portal so a locomotive doesn't grab carts mid-teleport.
     private static final int PORTAL_COOLDOWN_GUARD = 6;
     private static final String TAG_TRAIN = "train";
@@ -64,8 +66,9 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
     // train[0] is always this locomotive; trailers follow in order.
     private final ArrayList<AbstractMinecart> train = new ArrayList<>();
-    // Restored from NBT on load and applied on the first tick once entities resolve from UUIDs.
+    // Restored from NBT on load and applied once every trailer's chunk has loaded its entities.
     private final ArrayList<UUID> pendingTrailerUuids = new ArrayList<>();
+    private int restoreWaitTicks;
     private int fuel;
     // Sentinel set externally by ExperimentalMinecartControllerMixin when the cart enters a powered rail:
     //  1 = rail powered, -1 = rail unpowered, 0 = nothing pending. Consumed once per tick.
@@ -115,6 +118,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     @Override
     public void tick() {
         if (this.level() instanceof ServerLevel serverWorld) {
+            if (isWaitingForTrailers(serverWorld)) return;
             restorePendingTrain(serverWorld);
             broadcastIfHeartbeat(serverWorld);
         }
@@ -131,6 +135,12 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         }
 
         emitSmokeWhenLit();
+    }
+
+    // Trailers in a neighbouring chunk can load a few ticks later: hold the locomotive instead of leaving them behind.
+    private boolean isWaitingForTrailers(ServerLevel world) {
+        boolean allLoaded = pendingTrailerUuids.stream().allMatch(uuid -> world.getEntity(uuid) != null);
+        return !allLoaded && restoreWaitTicks++ < RESTORE_TIMEOUT_TICKS;
     }
 
     private void restorePendingTrain(ServerLevel world) {
@@ -406,11 +416,18 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     protected void addAdditionalSaveData(ValueOutput view) {
         super.addAdditionalSaveData(view);
         view.putShort("Fuel", (short) this.fuel);
-        view.putShort("TrainLength", (short) train.size());
-        for (int i = 1; i < train.size(); i++) {
-            view.putString("Train" + i, String.valueOf(train.get(i).getUUID()));
+        List<UUID> trailers = trailerUuids();
+        view.putShort("TrainLength", (short) (trailers.size() + 1));
+        for (int i = 0; i < trailers.size(); i++) {
+            view.putString("Train" + (i + 1), trailers.get(i).toString());
         }
         view.putBoolean("Lit", hasFuel());
+    }
+
+    // A save made while still waiting for trailers must not forget them.
+    private List<UUID> trailerUuids() {
+        if (!pendingTrailerUuids.isEmpty()) return pendingTrailerUuids;
+        return train.stream().skip(1).map(Entity::getUUID).toList();
     }
 
     @Override
