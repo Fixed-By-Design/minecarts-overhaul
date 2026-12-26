@@ -1,9 +1,10 @@
 package com.akitain.minecartsoverhaul.mixin.minecart;
 
-import com.akitain.minecartsoverhaul.registry.block.CopperRailBlock;
+import com.akitain.minecartsoverhaul.registry.block.RailSpeed;
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
@@ -26,7 +27,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(NewMinecartBehavior.class)
 public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavior {
 
-    private static final double VANILLA_RAIL_SPEED_BPS = 8.0;
     private static final double DEFAULT_OFF_RAIL_SPEED_BPS = 40.0;
     private static final double WATER_SPEED_FACTOR = 0.5;
     private static final double TICKS_PER_SECOND = 20.0;
@@ -50,23 +50,20 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
     }
 
     private double computeMaxSpeedPerTick(ServerLevel world) {
-        BlockState state = world.getBlockState(this.minecart.blockPosition());
-        double bps = baseSpeedBpsFor(state);
+        BlockPos pos = this.minecart.getCurrentBlockPosOrRailBelow();
+        BlockState state = world.getBlockState(pos);
+        double bps = BaseRailBlock.isRail(state) ? RailSpeed.maxBlocksPerSecond(world, pos, state) : DEFAULT_OFF_RAIL_SPEED_BPS;
         if (this.minecart.isInWater()) bps *= WATER_SPEED_FACTOR;
         double perTick = bps / TICKS_PER_SECOND;
+        if (isBrake(state)) return perTick;
+
         // Momentum floor: lets a high-speed cart cross a single low-tier rail without crashing
         // the cap to that tier's value in one tick.
-        perTick = Math.max(perTick, this.minecart.getDeltaMovement().horizontalDistance() * MOMENTUM_FLOOR_FACTOR);
-        if (state.getBlock() instanceof PoweredRailBlock && !(this.minecart instanceof MinecartFurnace)) {
-            perTick = VANILLA_RAIL_SPEED_BPS / TICKS_PER_SECOND;
-        }
-        return perTick;
+        return Math.max(perTick, this.minecart.getDeltaMovement().horizontalDistance() * MOMENTUM_FLOOR_FACTOR);
     }
 
-    private static double baseSpeedBpsFor(BlockState state) {
-        if (state.getBlock() instanceof CopperRailBlock) return CopperRailBlock.getMaxVelocity(state);
-        if (state.getBlock() instanceof BaseRailBlock) return VANILLA_RAIL_SPEED_BPS;
-        return DEFAULT_OFF_RAIL_SPEED_BPS;
+    private boolean isBrake(BlockState state) {
+        return state.is(Blocks.POWERED_RAIL) && !state.getValue(PoweredRailBlock.POWERED) && !(this.minecart instanceof MinecartFurnace);
     }
 
     @Inject(method = "calculateSlopeSpeed", at = @At("HEAD"), cancellable = true)

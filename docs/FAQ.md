@@ -8,7 +8,7 @@ Make sure you are on 0.2.0 or later. Before the fix, copper rails were not in th
 
 Copper rails raise the cap but do not push the cart. To hit the tier speed:
 
-- Launch it with a powered rail at the start of the run.
+- Place lit powered rails along the copper line, for example two every 24 blocks. Each one adds a little speed, up to the tier cap.
 - Use a [[Furnace Minecart]] with fuel: it self-propels along its facing.
 - Run the cart downhill.
 

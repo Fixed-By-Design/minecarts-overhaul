@@ -6,6 +6,7 @@
     "environment": "*",
     "entrypoints": {
         "fabric-gametest": [
+            "com.akitain.minecartsoverhaul.gametest.RailSpeedTests",
             "com.akitain.minecartsoverhaul.gametest.CopperRailTests",
             "com.akitain.minecartsoverhaul.gametest.DispenserMinecartTests"
         ]
