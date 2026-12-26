@@ -1,6 +1,6 @@
 package com.akitain.minecartsoverhaul.mixin.minecart;
 
-import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
+import com.akitain.minecartsoverhaul.train.Couplings;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
@@ -41,6 +41,6 @@ public abstract class RailBlockMixin extends BaseRailBlock {
 
     @Unique
     private static boolean isUnderTrain(Level level, BlockPos pos) {
-        return !level.getEntitiesOfClass(AbstractMinecart.class, new AABB(pos), FixedFurnaceMinecartEntity::isInTrain).isEmpty();
+        return !level.getEntitiesOfClass(AbstractMinecart.class, new AABB(pos), cart -> !Couplings.neighbours(cart).isEmpty()).isEmpty();
     }
 }

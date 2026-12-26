@@ -2,6 +2,8 @@ package com.akitain.minecartsoverhaul.registry.other;
 
 import com.akitain.minecartsoverhaul.network.TrainPayload;
 import com.akitain.minecartsoverhaul.registry.block.Track;
+import com.akitain.minecartsoverhaul.train.Coupling;
+import com.akitain.minecartsoverhaul.train.Couplings;
 import com.akitain.minecartsoverhaul.train.StationStop;
 import com.akitain.minecartsoverhaul.train.TrainBanner;
 import com.akitain.minecartsoverhaul.train.TrainRules;
@@ -51,7 +53,6 @@ import java.util.UUID;
 
 public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
-    private static final float TRAILER_SPACING = 1.5f;
     private static final int FUEL_PULL_THRESHOLD = 100;
     private static final int FUEL_CAP = 32000;
     private static final double BROADCAST_RANGE = 100.0;
@@ -88,6 +89,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private int fuel;
     private double trainWeight = 1.0;
     private int restingTicks = STATION_WAIT_TICKS;
+    private boolean onLitActivatorRail;
     // Sentinel set externally by ExperimentalMinecartControllerMixin when the cart enters a powered rail:
     //  1 = rail powered, -1 = rail unpowered, 0 = nothing pending. Consumed once per tick.
     public int powerRailSetLit = 0;
@@ -100,26 +102,16 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         return train;
     }
 
-    public static boolean isInTrain(AbstractMinecart cart) {
-        if (cart instanceof FixedFurnaceMinecartEntity locomotive) return locomotive.train.size() > 1;
+    /** Whether a locomotive sets the position of this cart every tick. */
+    public static boolean isDriven(AbstractMinecart cart) {
         return cart.entityTags().contains(TAG_TRAIN);
     }
 
     public void setTrain(ArrayList<UUID> trainUuids) {
         if (trainUuids.isEmpty()) return;
         train.clear();
-        for (int i = 0; i < trainUuids.size(); i++) {
-            Entity entity = this.level().getEntity(trainUuids.get(i));
-            if (!(entity instanceof AbstractMinecart minecart)) continue;
-            minecart.tickCount = 0;
-            minecart.entityTags().clear();
-            // Stash the successor's UUID as a command tag so client-side code can walk the chain
-            // without keeping its own cache. Cleared after 30 ticks by AbstractMinecartEntityMixin.
-            int next = i + 1;
-            if (next < trainUuids.size()) {
-                minecart.entityTags().add(trainUuids.get(next).toString());
-            }
-            train.add(minecart);
+        for (UUID uuid : trainUuids) {
+            if (this.level().getEntity(uuid) instanceof AbstractMinecart minecart) train.add(minecart);
         }
     }
 
@@ -180,6 +172,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
             minecart.addTag(TAG_TRAIN);
             minecart.addTag(TAG_TRAIN_MOVE);
             minecart.tickCount = 0;
+            // Trains saved before couplings existed.
+            if (!Couplings.areCoupled(train.getLast(), minecart)) Couplings.couple(world, train.getLast(), minecart, Coupling.ROPE);
             train.add(minecart);
         }
         pendingTrailerUuids.clear();
@@ -195,10 +189,10 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private void refreshTrailers() {
         ItemStack banner = TrainBanner.flownBy(this);
         trainWeight = 1.0;
-        for (AbstractMinecart trailer : train) {
-            if (trailer == this) continue;
-            TrainBanner.follow(trailer, banner);
-            trainWeight += CART_WEIGHT + CARGO_WEIGHT * cargoShare(trailer);
+        for (AbstractMinecart cart : Couplings.rake(this)) {
+            if (cart == this) continue;
+            TrainBanner.follow(cart, banner);
+            trainWeight += CART_WEIGHT + CARGO_WEIGHT * cargoShare(cart);
         }
     }
 
@@ -249,7 +243,7 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
     private void runTrainCascade(ServerLevel world) {
         AbstractMinecart probe = createProbe(world);
         placeProbeAt(probe, this);
-        probe.setDeltaMovement(reverseYawVector(probe.getYRot(), TRAILER_SPACING));
+        probe.setDeltaMovement(reverseYawVector(probe.getYRot(), Couplings.SPACING));
 
         // stillOnRail latches false the moment any trailer is off-track so the rest of the chain
         // takes the off-rail branch in the same tick (avoids a half-on/half-off snake).
@@ -271,7 +265,11 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
             }
         }
 
-        if (this.getPortalCooldown() < PORTAL_COOLDOWN_GUARD) attachNewTrailers(world, probe);
+        if (this.getPortalCooldown() < PORTAL_COOLDOWN_GUARD) {
+            if (onLitActivatorRail) coupleCartsBehind(world, probe);
+            attachCoupledCarts(world, probe);
+        }
+        onLitActivatorRail = false;
         probe.remove(Entity.RemovalReason.DISCARDED);
     }
 
@@ -358,32 +356,47 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
         probe.setDeltaMovement(anchor.getDeltaMovement());
     }
 
-    private void attachNewTrailers(ServerLevel world, AbstractMinecart probe) {
-        int i = train.size() - 1;
-        while (i < train.size() && train.size() < maxTrainSize(world)) {
-            AbstractMinecart anchor = train.get(i);
-            if (anchor.isOnRails()) attachAdjacentOrProbed(world, anchor, probe);
-            i++;
+    @Override
+    public void activateMinecart(ServerLevel level, int x, int y, int z, boolean powered) {
+        onLitActivatorRail = powered;
+    }
+
+    private void coupleCartsBehind(ServerLevel world, AbstractMinecart probe) {
+        AbstractMinecart last = train.getLast();
+        if (!last.isOnRails()) return;
+        moveProbeBehind(world, probe, last);
+        candidatesIn(world, probe.getBoundingBox().deflate(0.2)).stream()
+                .filter(this::isOnRail)
+                .findFirst()
+                .ifPresent(cart -> Couplings.couple(world, last, cart, Coupling.ROPE));
+    }
+
+    private void attachCoupledCarts(ServerLevel world, AbstractMinecart probe) {
+        while (train.size() < maxTrainSize(world)) {
+            AbstractMinecart last = train.getLast();
+            AbstractMinecart next = nextCoupledCart(last);
+            if (next == null || !last.isOnRails() || !isOnRail(next)) return;
+            moveProbeBehind(world, probe, last);
+            if (next.position().distanceToSqr(probe.position()) >= SNAP_DISTANCE_SQR) return;
+            attachTrailer(next, probe);
         }
     }
 
-    private void attachAdjacentOrProbed(ServerLevel world, AbstractMinecart anchor,
-                                        AbstractMinecart probe) {
-        List<AbstractMinecart> overlapping = candidatesIn(world, anchor.getBoundingBox().deflate(0.2));
-        if (!overlapping.isEmpty()) {
-            for (AbstractMinecart candidate : overlapping) {
-                if (train.size() >= maxTrainSize(world)) return;
-                if (isOnRail(candidate)) attachTrailer(candidate, anchor);
-            }
-            return;
+    // Carts coupled in front of the locomotive are pushed by the coupling itself, see Couplings.pull.
+    @Nullable
+    private AbstractMinecart nextCoupledCart(AbstractMinecart last) {
+        for (AbstractMinecart cart : Couplings.neighbours(last)) {
+            if (cart instanceof MinecartFurnace || isDriven(cart)) continue;
+            if (last == this && cart.position().subtract(this.position()).dot(forward()) > 0.0) continue;
+            return cart;
         }
-        placeProbeAt(probe, anchor);
-        probe.setDeltaMovement(reverseYawVector(probe.getYRot(), TRAILER_SPACING));
+        return null;
+    }
+
+    private void moveProbeBehind(ServerLevel world, AbstractMinecart probe, AbstractMinecart cart) {
+        placeProbeAt(probe, cart);
+        probe.setDeltaMovement(reverseYawVector(probe.getYRot(), Couplings.SPACING));
         probe.getBehavior().moveAlongTrack(world);
-        List<AbstractMinecart> probed = candidatesIn(world, probe.getBoundingBox().deflate(0.2));
-        if (probed.isEmpty()) return;
-        AbstractMinecart candidate = probed.get(0);
-        if (isOnRail(candidate)) attachTrailer(candidate, probe);
     }
 
     private static int maxTrainSize(ServerLevel world) {
@@ -424,7 +437,8 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
 
     private void cullDisconnectedTrailers(ServerLevel world) {
         for (int i = 1; i < train.size(); i++) {
-            if (!shouldDisconnect(train.get(i))) continue;
+            if (Couplings.areCoupled(train.get(i - 1), train.get(i)) && !shouldDisconnect(train.get(i))) continue;
+            dropRope(world, train.get(i - 1), train.get(i));
             while (train.size() > i) {
                 AbstractMinecart dropped = train.get(i);
                 dropped.removeTag(TAG_TRAIN);
@@ -438,6 +452,14 @@ public class FixedFurnaceMinecartEntity extends MinecartFurnace {
             refreshTrailers();
             return;
         }
+    }
+
+    // Chains hold on to a cart that left the rails, ropes do not.
+    private static void dropRope(ServerLevel world, AbstractMinecart cart, AbstractMinecart lost) {
+        Couplings.of(cart).stream()
+                .filter(coupling -> coupling.isRope() && coupling.cart().equals(lost.getUUID()))
+                .findFirst()
+                .ifPresent(coupling -> Couplings.uncouple(world, cart, coupling));
     }
 
     private static boolean shouldDisconnect(@Nullable AbstractMinecart trailer) {

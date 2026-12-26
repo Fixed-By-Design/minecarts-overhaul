@@ -34,7 +34,6 @@ public abstract class AbstractMinecartEntityMixin extends VehicleEntity {
     // but keep momentum from being capped mid-jump after leaving a copper rail at speed.
     private static final double OFF_RAIL_MAX_SPEED = 40.0;
     private static final double PLACEMENT_Y_NUDGE = 0.001;
-    private static final int CLIENT_TAG_CLEAR_AGE = 30;
     private static final String TAG_TRAIN = "train";
     private static final String TAG_TRAIN_MOVE = "trainMove";
     private static final String TAG_TRAIN_TP = "trainTP";
@@ -155,14 +154,5 @@ public abstract class AbstractMinecartEntityMixin extends VehicleEntity {
     @Unique
     private static boolean isTrainMember(Entity e) {
         return e.entityTags().contains(TAG_TRAIN) || e.entityTags().contains(TAG_TRAIN_TP);
-    }
-
-    @Inject(method = "tick", at = @At("HEAD"))
-    private void clearClientTrainTags(CallbackInfo ci) {
-        // Tags are sent server->client as part of the train sync; without this they'd accumulate
-        // across reconnects since the client never sees the disconnect events that clear them.
-        if (!this.level().isClientSide()) return;
-        if (this.tickCount != CLIENT_TAG_CLEAR_AGE) return;
-        this.entityTags().clear();
     }
 }
