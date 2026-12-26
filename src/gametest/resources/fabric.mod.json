@@ -1,0 +1,16 @@
+{
+    "schemaVersion": 1,
+    "id": "minecarts-overhaul-gametest",
+    "version": "1.0.0",
+    "name": "Minecarts Overhaul Game Tests",
+    "environment": "*",
+    "entrypoints": {
+        "fabric-gametest": [
+            "com.akitain.minecartsoverhaul.gametest.CopperRailTests",
+            "com.akitain.minecartsoverhaul.gametest.DispenserMinecartTests"
+        ]
+    },
+    "depends": {
+        "minecarts-overhaul": "*"
+    }
+}

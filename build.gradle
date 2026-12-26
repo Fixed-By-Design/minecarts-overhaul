@@ -39,6 +39,15 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "minecarts-overhaul-gametest"
+        enableClientGameTests = false
+        eula = true
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
