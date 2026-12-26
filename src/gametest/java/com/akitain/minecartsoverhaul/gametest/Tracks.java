@@ -2,9 +2,14 @@ package com.akitain.minecartsoverhaul.gametest;
 
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,6 +18,10 @@ import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.phys.Vec3;
 
 public final class Tracks {
+    static final String LINE = "minecarts-overhaul-gametest:line";
+    static final int LINE_LENGTH = 48;
+    static final int LINE_Z = 8;
+
     private Tracks() {
     }
 
@@ -40,5 +49,44 @@ public final class Tracks {
 
     static FixedFurnaceMinecartEntity loco(GameTestHelper h, double x) {
         return (FixedFurnaceMinecartEntity) (Object) cart(h, EntityType.FURNACE_MINECART, x);
+    }
+
+    static void line(GameTestHelper h, Block block) {
+        for (int x = 0; x < LINE_LENGTH; x++) {
+            h.setBlock(x, 1, LINE_Z, Blocks.STONE);
+            h.setBlock(x, 2, LINE_Z, rail(block));
+        }
+        buffer(h, 0, LINE_Z);
+        buffer(h, LINE_LENGTH - 1, LINE_Z);
+    }
+
+    /** Keeps trains from running into the next test. */
+    static void buffer(GameTestHelper h, int x, int z) {
+        h.setBlock(x, 2, z, Blocks.STONE);
+        h.setBlock(x, 3, z, Blocks.STONE);
+    }
+
+    static BlockState rail(Block block) {
+        BlockState state = block.defaultBlockState();
+        if (state.hasProperty(BlockStateProperties.RAIL_SHAPE_STRAIGHT)) return state.setValue(BlockStateProperties.RAIL_SHAPE_STRAIGHT, RailShape.EAST_WEST);
+        return state.setValue(BlockStateProperties.RAIL_SHAPE, RailShape.EAST_WEST);
+    }
+
+    static <T extends AbstractMinecart> T onLine(GameTestHelper h, EntityType<T> type, double x) {
+        T cart = type.create(h.getLevel(), EntitySpawnReason.COMMAND);
+        cart.setPos(h.absoluteVec(new Vec3(x, 2.0625, LINE_Z + 0.5)));
+        h.getLevel().addFreshEntity(cart);
+        return cart;
+    }
+
+    /** A lit locomotive heading east, with chest carts lined up behind it. */
+    static FixedFurnaceMinecartEntity runningTrain(GameTestHelper h, double x, double speed, int carts) {
+        for (int i = 1; i <= carts; i++) onLine(h, EntityType.CHEST_MINECART, x - 1.5 * i);
+        FixedFurnaceMinecartEntity loco = (FixedFurnaceMinecartEntity) (Object) onLine(h, EntityType.FURNACE_MINECART, x);
+        Player driver = h.makeMockPlayer(GameType.SURVIVAL);
+        driver.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COAL));
+        loco.interact(driver, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        loco.setDeltaMovement(speed, 0, 0);
+        return loco;
     }
 }

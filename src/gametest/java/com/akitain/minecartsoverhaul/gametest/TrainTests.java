@@ -20,14 +20,35 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.UUID;
 
+import static com.akitain.minecartsoverhaul.gametest.Tracks.LINE;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.cap;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.cart;
+import static com.akitain.minecartsoverhaul.gametest.Tracks.line;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.loco;
+import static com.akitain.minecartsoverhaul.gametest.Tracks.runningTrain;
 import static com.akitain.minecartsoverhaul.gametest.Tracks.track;
 
 public final class TrainTests {
+    // Tests run at random coordinates, millions of blocks out, where rounding errors on rail edges are the largest.
+    @GameTest(structure = LINE)
+    public void trainsStartFromAnyPointOfARail(GameTestHelper h) {
+        line(h, Blocks.RAIL);
+        for (double x = 10; x < 30; x += 0.5) {
+            FixedFurnaceMinecartEntity loco = runningTrain(h, x, 0, 4);
+            loco.tick();
+            List<AbstractMinecart> train = List.copyOf(loco.getTrain());
+            for (int t = 0; t < 50; t++) train.forEach(AbstractMinecart::tick);
+            boolean whole = train.size() == 5;
+            for (int i = 1; i < train.size(); i++) whole &= Math.abs(train.get(i - 1).getX() - train.get(i).getX() - 1.5) < 0.01;
+            train.forEach(AbstractMinecart::discard);
+            h.assertTrue(whole, "train starting at " + x + " keeps its carts in line");
+        }
+        h.succeed();
+    }
+
     @GameTest
     public void fuelCapKeepsItem(GameTestHelper h) {
         track(h, Blocks.RAIL);

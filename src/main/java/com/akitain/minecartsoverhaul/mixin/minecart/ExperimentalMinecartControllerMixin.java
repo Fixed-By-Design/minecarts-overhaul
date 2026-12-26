@@ -3,6 +3,8 @@ package com.akitain.minecartsoverhaul.mixin.minecart;
 import com.akitain.minecartsoverhaul.registry.block.RailSpeed;
 import com.akitain.minecartsoverhaul.registry.other.FixedFurnaceMinecartEntity;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -112,6 +114,14 @@ public abstract class ExperimentalMinecartControllerMixin extends MinecartBehavi
         // Don't toggle lit here: locomotive consumes the flag on its own tick so the change is
         // applied once per powered rail crossed, not every sub-tick of moveOnRail.
         locomotive.powerRailSetLit = blockState.getValue(PoweredRailBlock.POWERED) ? LIT_ON : LIT_OFF;
+    }
+
+    // Vanilla divides by zero when a cart rests within rounding error of the edge of a rail, which loses the cart for good.
+    // Trailers sit there whenever their locomotive stops in the middle of a rail.
+    @WrapOperation(method = "stepAlongTrack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;normalize()Lnet/minecraft/world/phys/Vec3;", ordinal = 1))
+    private Vec3 keepHeadingOnRailEdges(Vec3 towardsOut, Operation<Vec3> original) {
+        Vec3 direction = original.call(towardsOut);
+        return direction.horizontalDistanceSqr() > 0.0 ? direction : this.getDeltaMovement().horizontal().normalize();
     }
 
     @Inject(method = "getSlowdownFactor", at = @At("HEAD"), cancellable = true)
